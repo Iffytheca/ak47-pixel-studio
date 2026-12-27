@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AK-47 pixel studio</title>
+<meta name="claude:search" content="A photo-mosaic art studio where every pixel is a coloured picture of an AK-47 rifle. Pick one of ten pictures, from a kitten and a cow to a sunset and Saturn, and zoom in to see the rifles. You can also paint your own pixel art, or add your own photos and turn them into rifle mosaics.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Saira+Stencil+One&display=swap">
+<style>
+/* layout: header bar, tool rail on the left, full-bleed zoomable canvas. One dark gallery theme so colours read true. */
+:root{
+  color-scheme:dark;
+  --steel:#171a1d; --panel:#20252a; --line:#343b42; --bone:#ece6da; --muted:#98a1a8; --walnut:#d27a3a;
+  --display:'Saira Stencil One','Arial Black',sans-serif;
+  --body:'Barlow',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--steel);color:var(--bone);font:14px/1.4 var(--body);display:flex;flex-direction:column;overflow:hidden}
+claude-header{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap;
+  --claude-color:var(--bone);--claude-background:transparent}
+h1{font:400 18px/1 var(--display);margin:0 auto 0 0;letter-spacing:.02em}
+h1 span{color:var(--walnut)}
+button,select{font:500 14px var(--body);color:var(--bone);background:transparent;border:1px solid var(--line);border-radius:4px;min-height:28px;padding:3px 10px;cursor:pointer}
+select{background:var(--panel)}
+button:hover,select:hover{border-color:var(--muted)}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--walnut);outline-offset:1px}
+button[aria-pressed="true"]{background:var(--walnut);border-color:var(--walnut);color:#1a0f07}
+button.primary{border-color:var(--walnut);color:var(--walnut)}
+button.wall{background:var(--walnut);border-color:var(--walnut);color:#1a0f07;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+#shelf{display:flex;flex:none;gap:6px;overflow-x:auto;padding:6px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+#shelf button{flex:none;width:68px;padding:3px 3px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:12px}
+#shelf>:first-child{margin-left:auto}
+#shelf>:last-child{margin-right:auto}
+#shelf img{width:56px;height:56px;border-radius:3px;display:block;object-fit:cover}
+#shelf .add{border:2px dashed var(--walnut);color:var(--walnut);justify-content:center;width:84px;font-weight:600}
+#shelf .plus{font-size:30px;line-height:1}
+.mine{position:relative;flex:none;display:flex}
+#shelf .del{position:absolute;top:2px;right:2px;width:20px;min-height:20px;height:20px;padding:0;justify-content:center;border:0;border-radius:50%;background:rgba(13,15,17,.85);color:var(--bone);font-size:15px;line-height:1}
+main{flex:1;display:flex;min-height:0}
+aside{width:236px;flex:none;border-right:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+.group{display:flex;flex-direction:column;gap:6px}
+.label{font-weight:600;font-size:13px;color:var(--muted)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.row>button{flex:1 1 auto}
+#swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+#swatches button{padding:0;aspect-ratio:1;min-height:0;border-color:rgba(255,255,255,.18)}
+#swatches button[aria-pressed="true"]{outline:2px solid var(--bone);outline-offset:1px}
+#color{width:100%;height:34px;border:1px solid var(--line);border-radius:4px;background:none;padding:2px;cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--walnut)}
+.credit{font-size:11px;color:var(--muted);text-align:center}
+#preview{width:80%;align-self:center;aspect-ratio:2/1;border-radius:4px;border:1px solid var(--line)}
+#stage{flex:1;position:relative;min-width:0;background:#0d0f11}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#view.paint{cursor:crosshair}
+#view.drag{cursor:grabbing}
+#hud{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;background:rgba(23,26,29,.88);padding:6px;border-radius:6px;border:1px solid var(--line)}
+#hud button{min-width:32px}
+#status{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);background:rgba(23,26,29,.88);padding:5px 10px;border-radius:4px;font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none}
+#drop{position:absolute;inset:12px;border:2px dashed var(--walnut);border-radius:8px;display:none;place-items:center;background:rgba(13,15,17,.8);font-weight:600;pointer-events:none}
+#stage.over #drop{display:grid}
+@media (max-width:700px){
+  main{flex-direction:column-reverse}
+  aside{width:auto;max-height:34%;border-right:0;border-top:1px solid var(--line)}
+  claude-header{padding:4px 16px}
+  #swatches{grid-template-columns:repeat(10,1fr)}
+}
+</style>
+</head>
+<body>
+<claude-header>
+  <h1>AK-47 <span>pixel studio</span></h1>
+  <button id="bWall" class="wall">Make it my wallpaper</button>
+  <button id="bSave" class="primary">Save PNG</button>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+</claude-header>
+<nav id="shelf" aria-label="Pick a picture"></nav>
+<main>
+  <aside>
+    <div class="group">
+      <span class="label">Tool</span>
+      <div class="row" id="tools">
+        <button data-tool="move" aria-pressed="true" title="Drag to move around (H)">Move</button>
+        <button data-tool="brush" aria-pressed="false" title="Paint rifles (B)">Paint</button>
+        <button data-tool="erase" aria-pressed="false" title="Remove rifles (E)">Erase</button>
+        <button data-tool="fill" aria-pressed="false" title="Fill an area of one colour (F)">Fill</button>
+        <button data-tool="pick" aria-pressed="false" title="Take a colour from the picture (I)">Pick</button>
+      </div>
+      <div class="row">
+        <button id="bUndo" title="Ctrl+Z">Undo</button>
+        <button id="bRedo" title="Ctrl+Y">Redo</button>
+      </div>
+    </div>
+    <div class="group">
+      <label class="label" for="color">Rifle colour</label>
+      <div id="swatches"></div>
+      <input type="color" id="color" value="#d27a3a">
+      <canvas id="preview" width="400" height="200" aria-label="One rifle pixel in the chosen colour"></canvas>
+      <span class="credit">AK-47 photo: US Marine Corps, public domain<br>Cow photo: ZackClark, public domain</span>
+    </div>
+    <div class="group">
+      <label class="label" for="size">Brush size: <span id="sizeOut">3</span></label>
+      <input type="range" id="size" min="1" max="24" value="3">
+    </div>
+    <div class="group">
+      <span class="label">Pixel look</span>
+      <div class="row" id="looks">
+        <button data-look="tile" aria-pressed="true">Tiles</button>
+        <button data-look="bare" aria-pressed="false">Rifles only</button>
+      </div>
+    </div>
+    <div class="group">
+      <label class="label" for="detail">Rifles across a picture: <span id="detailOut">130</span></label>
+      <input type="range" id="detail" min="50" max="220" step="5" value="130">
+    </div>
+    <div class="group">
+      <label class="label" for="blank">Draw your own</label>
+      <select id="blank">
+        <option value="">New blank canvas…</option>
+        <option value="24">Small, 24 × 48 rifles</option>
+        <option value="48">Medium, 48 × 96 rifles</option>
+        <option value="96">Large, 96 × 192 rifles</option>
+      </select>
+    </div>
+  </aside>
+  <section id="stage">
+    <canvas id="view" tabindex="0" aria-label="Rifle mosaic. Scroll to zoom, drag to move."></canvas>
+    <div id="status" role="status">Loading your picture…</div>
+    <div id="hud">
+      <button id="zOut" aria-label="Zoom out">−</button>
+      <button id="zFit">Whole picture</button>
+      <button id="zClose">See the rifles</button>
+      <button id="zIn" aria-label="Zoom in">+</button>
+    </div>
+    <div id="drop">Drop a photo to rebuild it from rifles</div>
+  </section>
+</main>
+<script src="cat.js"></script>
+<script src="gallery.js"></script>
+<script src="cow.js"></script>
+<script src="thumbs.js"></script>
+<script src="akphoto.js"></script>
+<script src="rifle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
